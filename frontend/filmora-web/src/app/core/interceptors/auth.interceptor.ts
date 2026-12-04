@@ -1,7 +1,7 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+﻿import { HttpInterceptorFn } from '@angular/common/http';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const token = localStorage.getItem('filmora_token');
+  const token = localStorage.getItem('token');
 
   if (!token) {
     return next(req);
@@ -15,3 +15,4 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authenticatedRequest);
 };
+

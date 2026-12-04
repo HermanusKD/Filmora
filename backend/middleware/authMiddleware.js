@@ -3,14 +3,8 @@ const User = require('../models/User');
 
 const protect = async (req, res, next) => {
     try {
-        let token;
-
-        if (
-            req.headers.authorization &&
-            req.headers.authorization.startsWith('Bearer')
-        ) {
-            token = req.headers.authorization.split(' ')[1];
-        }
+        const match = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || '');
+        const token = match && match[1];
 
         if (!token) {
             return res.status(401).json({
@@ -20,7 +14,8 @@ const protect = async (req, res, next) => {
 
         const decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET
+            process.env.JWT_SECRET,
+            { algorithms: ['HS256'] }
         );
 
         const user = await User.findById(decoded.id).select('-password');
@@ -36,7 +31,7 @@ const protect = async (req, res, next) => {
         next();
 
     } catch (error) {
-        console.error('Authentication error:', error);
+        // Invalid tokens are rejected without logging their contents.
 
         return res.status(401).json({
             message: 'Not authorized, token failed'

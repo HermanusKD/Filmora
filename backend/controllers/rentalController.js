@@ -1,186 +1,105 @@
+const mongoose = require('mongoose');
 const Rental = require('../models/Rental');
 const Movie = require('../models/Movie');
 
-
-// ==========================================
-// CREATE RENTAL
-// ==========================================
+class RentalError extends Error {
+    constructor(status, message) {
+        super(message);
+        this.status = status;
+    }
+}
+function sendError(res, error, message) {
+    if (error instanceof RentalError) {
+        return res.status(error.status).json({ message: error.message });
+    }
+    if (error.name === 'VersionError' || error.code === 11000) {
+        return res.status(409).json({ message: 'Rental changed. Refresh and try again.' });
+    }
+    console.error(message, error.name);
+    return res.status(500).json({ message });
+}
 
 const createRental = async (req, res) => {
     try {
-        const { movieId } = req.body;
-
-        if (!movieId) {
-            return res.status(400).json({
-                message: 'Movie ID is required'
-            });
+        const { movieId } = req.body || {};
+        if (typeof movieId !== 'string' || !mongoose.isObjectIdOrHexString(movieId)) {
+            return res.status(400).json({ message: 'Valid movie ID is required' });
         }
 
-        // Find movie
-        const movie = await Movie.findById(movieId);
+        const rentalId = await mongoose.connection.transaction(async session => {
+            const movie = await Movie.findById(movieId).session(session);
+            if (!movie) throw new RentalError(404, 'Movie not found');
+            if (!movie.isActive) throw new RentalError(400, 'This movie is no longer available');
+            if (movie.availableCopies <= 0) {
+                throw new RentalError(400, 'No copies of this movie are currently available');
+            }
+            const existing = await Rental.findOne({
+                userId: req.user._id, movieId, status: { $in: ['active', 'overdue'] }
+            }).session(session);
+            if (existing) throw new RentalError(400, 'You already have this movie rented');
 
-        if (!movie) {
-            return res.status(404).json({
-                message: 'Movie not found'
-            });
-        }
-
-        // Check if movie is active
-        if (!movie.isActive) {
-            return res.status(400).json({
-                message: 'This movie is no longer available'
-            });
-        }
-
-        // Check available copies
-        if (movie.availableCopies <= 0) {
-            return res.status(400).json({
-                message: 'No copies of this movie are currently available'
-            });
-        }
-
-        // Check if user already has this movie
-        const existingRental = await Rental.findOne({
-            userId: req.user._id,
-            movieId: movieId,
-            status: 'active'
+            const dueDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+            // Both writes commit together. Concurrent writes to this movie conflict and retry.
+            movie.availableCopies -= 1;
+            await movie.save({ session });
+            const [rental] = await Rental.create([{
+                userId: req.user._id, movieId, dueDate, status: 'active'
+            }], { session });
+            return rental._id;
         });
 
-        if (existingRental) {
-            return res.status(400).json({
-                message: 'You already have this movie rented'
-            });
-        }
-
-        // Rental period = 7 days
-        const dueDate = new Date();
-        dueDate.setDate(dueDate.getDate() + 7);
-
-        // Create rental
-        const rental = await Rental.create({
-            userId: req.user._id,
-            movieId: movieId,
-            dueDate: dueDate,
-            status: 'active'
-        });
-
-        // Reduce available copies
-        movie.availableCopies -= 1;
-
-        await movie.save();
-
-        // Return populated rental
-        const populatedRental = await Rental.findById(rental._id)
+        const populatedRental = await Rental.findById(rentalId)
             .populate('movieId', 'title rentalPrice image')
             .populate('userId', 'name email');
-
-        res.status(201).json({
-            message: 'Movie rented successfully',
-            rental: populatedRental
+        return res.status(201).json({
+            message: 'Movie rented successfully', rental: populatedRental
         });
-
     } catch (error) {
-        console.error('Create rental error:', error);
-
-        res.status(500).json({
-            message: 'Failed to rent movie'
-        });
+        return sendError(res, error, 'Failed to rent movie');
     }
 };
-
-
-// ==========================================
-// GET MY RENTALS
-// ==========================================
 
 const getMyRentals = async (req, res) => {
     try {
-
-        const rentals = await Rental.find({
-            userId: req.user._id
-        })
+        const rentals = await Rental.find({ userId: req.user._id })
             .populate('movieId', 'title rentalPrice image')
             .sort({ createdAt: -1 });
-
-        res.json({
-            rentals
-        });
-
+        return res.json({ rentals });
     } catch (error) {
-
-        console.error('Get rentals error:', error);
-
-        res.status(500).json({
-            message: 'Failed to retrieve rentals'
-        });
+        return sendError(res, error, 'Failed to retrieve rentals');
     }
 };
-
-
-// ==========================================
-// RETURN MOVIE
-// ==========================================
 
 const returnMovie = async (req, res) => {
     try {
-
-        const rental = await Rental.findById(req.params.id);
-
-        if (!rental) {
-            return res.status(404).json({
-                message: 'Rental not found'
-            });
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid rental ID' });
         }
 
-        // Make sure user owns this rental
-        if (
-            rental.userId.toString() !==
-            req.user._id.toString()
-        ) {
-            return res.status(403).json({
-                message: 'You can only return your own rentals'
-            });
-        }
+        const rental = await mongoose.connection.transaction(async session => {
+            const rental = await Rental.findById(req.params.id).session(session);
+            if (!rental) throw new RentalError(404, 'Rental not found');
+            if (!rental.userId.equals(req.user._id)) {
+                throw new RentalError(403, 'You can only return your own rentals');
+            }
+            if (rental.status === 'returned') {
+                throw new RentalError(400, 'This movie has already been returned');
+            }
 
-        // Check if already returned
-        if (rental.status === 'returned') {
-            return res.status(400).json({
-                message: 'This movie has already been returned'
-            });
-        }
-
-        // Update rental
-        rental.status = 'returned';
-        rental.returnDate = new Date();
-
-        await rental.save();
-
-        // Increase movie availability
-        const movie = await Movie.findById(rental.movieId);
-
-        if (movie) {
-            movie.availableCopies += 1;
-            await movie.save();
-        }
-
-        res.json({
-            message: 'Movie returned successfully',
-            rental
+            rental.status = 'returned';
+            rental.returnDate = new Date();
+            await rental.save({ session });
+            const movie = await Movie.findById(rental.movieId).session(session);
+            if (movie && movie.availableCopies < movie.totalCopies) {
+                movie.availableCopies += 1;
+                await movie.save({ session });
+            }
+            return rental;
         });
-
+        return res.json({ message: 'Movie returned successfully', rental });
     } catch (error) {
-
-        console.error('Return movie error:', error);
-
-        res.status(500).json({
-            message: 'Failed to return movie'
-        });
+        return sendError(res, error, 'Failed to return movie');
     }
 };
 
-
-module.exports = {
-    createRental,
-    getMyRentals,
-    returnMovie
-};
+module.exports = { createRental, getMyRentals, returnMovie };

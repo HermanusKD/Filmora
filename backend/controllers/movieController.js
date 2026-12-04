@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Movie = require('../models/Movie');
 const Genre = require('../models/Genre');
 
@@ -9,6 +10,17 @@ const getMovies = async (req, res) => {
             page = 1,
             limit = 10
         } = req.query;
+
+        const pageNumber = Number(page);
+        const limitNumber = Number(limit);
+        if (typeof page !== 'string' && typeof page !== 'number' ||
+            typeof limit !== 'string' && typeof limit !== 'number' ||
+            !Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > 1000 ||
+            !Number.isSafeInteger(limitNumber) || limitNumber < 1 || limitNumber > 100 ||
+            (search !== undefined && (typeof search !== 'string' || search.length > 100)) ||
+            (genre !== undefined && (typeof genre !== 'string' || genre.length > 80))) {
+            return res.status(400).json({ message: 'Invalid search or pagination parameters' });
+        }
 
         const filter = {
             isActive: true
@@ -23,9 +35,10 @@ const getMovies = async (req, res) => {
 
         // Filter by genre name
         if (genre) {
+            const escapedGenre = genre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const genreDocument = await Genre.findOne({
                 name: {
-                    $regex: `^${genre}$`,
+                    $regex: `^${escapedGenre}$`,
                     $options: 'i'
                 }
             });
@@ -65,7 +78,7 @@ const getMovies = async (req, res) => {
             }
         });
     } catch (error) {
-        console.error('Get movies error:', error);
+        console.error('Get movies error:', error.name);
 
         res.status(500).json({
             message: 'Failed to retrieve movies'
@@ -75,7 +88,10 @@ const getMovies = async (req, res) => {
 
 const getMovieById = async (req, res) => {
     try {
-        const movie = await Movie.findById(req.params.id)
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid movie ID' });
+        }
+        const movie = await Movie.findOne({ _id: req.params.id, isActive: true })
             .populate('genreId', 'name description');
 
         if (!movie) {
@@ -88,7 +104,7 @@ const getMovieById = async (req, res) => {
             movie
         });
     } catch (error) {
-        console.error('Get movie error:', error);
+        console.error('Get movie error:', error.name);
 
         res.status(500).json({
             message: 'Failed to retrieve movie'
@@ -111,7 +127,7 @@ const createMovie = async (req, res) => {
             rentalPrice,
             image,
             totalCopies
-        } = req.body;
+        } = req.body || {};
 
         if (
             !title ||
@@ -128,6 +144,9 @@ const createMovie = async (req, res) => {
             });
         }
 
+        if (!mongoose.isObjectIdOrHexString(genreId)) {
+            return res.status(400).json({ message: 'Invalid genre ID' });
+        }
         const genreExists = await Genre.findById(genreId);
 
         if (!genreExists) {
@@ -161,7 +180,13 @@ const createMovie = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Create movie error:', error);
+        if (error.name === 'ValidationError' || error.name === 'CastError') {
+            return res.status(400).json({ message: 'Invalid movie data' });
+        }
+        if (error.name === 'VersionError') {
+            return res.status(409).json({ message: 'Movie changed. Refresh and try again.' });
+        }
+        console.error('Create movie error:', error.name);
 
         res.status(500).json({
             message: 'Failed to create movie'
@@ -170,6 +195,9 @@ const createMovie = async (req, res) => {
 };
 const updateMovie = async (req, res) => {
     try {
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid movie ID' });
+        }
         const movie = await Movie.findById(req.params.id);
 
         if (!movie) {
@@ -191,9 +219,12 @@ const updateMovie = async (req, res) => {
             image,
             totalCopies,
             isActive
-        } = req.body;
+        } = req.body || {};
 
-        if (genreId) {
+        if (genreId !== undefined) {
+            if (!mongoose.isObjectIdOrHexString(genreId)) {
+                return res.status(400).json({ message: 'Invalid genre ID' });
+            }
             const genreExists = await Genre.findById(genreId);
 
             if (!genreExists) {
@@ -217,6 +248,9 @@ const updateMovie = async (req, res) => {
         if (isActive !== undefined) movie.isActive = isActive;
 
         if (totalCopies !== undefined) {
+            if (!Number.isSafeInteger(Number(totalCopies)) || Number(totalCopies) < 0 || Number(totalCopies) > 10000) {
+                return res.status(400).json({ message: 'Invalid total copies' });
+            }
             const rentedCopies =
                 movie.totalCopies - movie.availableCopies;
 
@@ -243,7 +277,13 @@ const updateMovie = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Update movie error:', error);
+        if (error.name === 'ValidationError' || error.name === 'CastError') {
+            return res.status(400).json({ message: 'Invalid movie data' });
+        }
+        if (error.name === 'VersionError') {
+            return res.status(409).json({ message: 'Movie changed. Refresh and try again.' });
+        }
+        console.error('Update movie error:', error.name);
 
         res.status(500).json({
             message: 'Failed to update movie'
@@ -252,6 +292,9 @@ const updateMovie = async (req, res) => {
 };
 const deleteMovie = async (req, res) => {
     try {
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid movie ID' });
+        }
         const movie = await Movie.findById(req.params.id);
 
         if (!movie) {
@@ -269,7 +312,13 @@ const deleteMovie = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Delete movie error:', error);
+        if (error.name === 'ValidationError' || error.name === 'CastError') {
+            return res.status(400).json({ message: 'Invalid movie data' });
+        }
+        if (error.name === 'VersionError') {
+            return res.status(409).json({ message: 'Movie changed. Refresh and try again.' });
+        }
+        console.error('Delete movie error:', error.name);
 
         res.status(500).json({
             message: 'Failed to delete movie'
