@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
-import { CommonModule } from '@angular/common';
+
 
 import { AuthService } from '../../core/services/auth.service';
 
@@ -12,7 +12,7 @@ import { CartService } from '../../core/services/cart.service';
   selector: 'app-navbar',
   standalone: true,
 
-  imports: [CommonModule, RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive],
 
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.css',

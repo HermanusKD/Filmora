@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 
-import { CommonModule } from '@angular/common';
+
 
 import { RouterLink } from '@angular/router';
 
@@ -12,7 +12,7 @@ import { Movie } from '../../models/movie';
   selector: 'app-home',
   standalone: true,
 
-  imports: [CommonModule, RouterLink],
+  imports: [RouterLink],
 
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',

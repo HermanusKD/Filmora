@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 
-import { CommonModule } from '@angular/common';
+
 
 import { Router, RouterLink } from '@angular/router';
 
@@ -16,7 +16,7 @@ import { Movie } from '../../models/movie';
   selector: 'app-cart',
   standalone: true,
 
-  imports: [CommonModule, RouterLink],
+  imports: [RouterLink],
 
   templateUrl: './cart.component.html',
   styleUrl: './cart.component.css',

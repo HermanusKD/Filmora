@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 
-import { CommonModule } from '@angular/common';
+
 
 import { FormsModule } from '@angular/forms';
 
@@ -12,7 +12,7 @@ import { Movie } from '../../models/movie';
   selector: 'app-admin',
   standalone: true,
 
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
 
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',

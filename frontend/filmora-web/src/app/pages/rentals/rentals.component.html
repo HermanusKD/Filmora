@@ -9,83 +9,71 @@
     </div>
   </div>
 
-  <div *ngIf="loading" class="text-center py-5">
-    <div class="spinner-border" role="status"></div>
-    <p class="mt-3">Loading your rentals...</p>
-  </div>
-
-  <div *ngIf="!loading && rentals.length === 0"
-       class="text-center py-5">
-
-    <h4>No rentals yet</h4>
-
-    <p class="text-muted">
-      You haven't rented any movies yet.
-    </p>
-
-    <a routerLink="/movies"
-       class="btn btn-dark">
-      Browse Movies
-    </a>
-
-  </div>
-
-  <div class="row g-4"
-       *ngIf="!loading && rentals.length > 0">
-
-    <div class="col-md-6 col-lg-4"
-         *ngFor="let rental of rentals">
-
-      <div class="card h-100 shadow-sm">
-
-        <img
-          [src]="rental.movieId.image"
-          [alt]="rental.movieId.title"
-          class="card-img-top"
-          style="height: 350px; object-fit: cover;"
-        >
-
-        <div class="card-body">
-
-          <h5 class="card-title fw-bold">
-            {{ rental.movieId.title }}
-          </h5>
-
-          <p class="mb-2">
-            <strong>Rental Date:</strong>
-            {{ rental.rentalDate | date:'mediumDate' }}
-          </p>
-
-          <p class="mb-2">
-            <strong>Due Date:</strong>
-            {{ rental.dueDate | date:'mediumDate' }}
-          </p>
-
-          <span
-            class="badge"
-            [class.bg-success]="rental.status === 'active'"
-            [class.bg-secondary]="rental.status === 'returned'"
-            [class.bg-danger]="rental.status === 'overdue'">
-
-            {{ rental.status | titlecase }}
-
-          </span>
-
-          <button
-            *ngIf="rental.status === 'active'"
-            class="btn btn-outline-dark w-100 mt-3"
-            (click)="returnMovie(rental._id)">
-
-            Return Movie
-
-          </button>
-
-        </div>
-
-      </div>
-
+  @if (loading) {
+    <div class="text-center py-5">
+      <div class="spinner-border" role="status"></div>
+      <p class="mt-3">Loading your rentals...</p>
     </div>
+  }
+
+  @if (!loading && rentals.length === 0) {
+    <div
+      class="text-center py-5">
+      <h4>No rentals yet</h4>
+      <p class="text-muted">
+        You haven't rented any movies yet.
+      </p>
+      <a routerLink="/movies"
+        class="btn btn-dark">
+        Browse Movies
+      </a>
+    </div>
+  }
+
+  @if (!loading && rentals.length > 0) {
+    <div class="row g-4"
+      >
+      @for (rental of rentals; track rental) {
+        <div class="col-md-6 col-lg-4"
+          >
+          <div class="card h-100 shadow-sm">
+            <img
+              [src]="rental.movieId.image"
+              [alt]="rental.movieId.title"
+              class="card-img-top"
+              style="height: 350px; object-fit: cover;"
+              >
+              <div class="card-body">
+                <h5 class="card-title fw-bold">
+                  {{ rental.movieId.title }}
+                </h5>
+                <p class="mb-2">
+                  <strong>Rental Date:</strong>
+                  {{ rental.rentalDate | date:'mediumDate' }}
+                </p>
+                <p class="mb-2">
+                  <strong>Due Date:</strong>
+                  {{ rental.dueDate | date:'mediumDate' }}
+                </p>
+                <span
+                  class="badge"
+                  [class.bg-success]="rental.status === 'active'"
+                  [class.bg-secondary]="rental.status === 'returned'"
+                  [class.bg-danger]="rental.status === 'overdue'">
+                  {{ rental.status | titlecase }}
+                </span>
+                @if (rental.status === 'active') {
+                  <button
+                    class="btn btn-outline-dark w-100 mt-3"
+                    (click)="returnMovie(rental._id)">
+                    Return Movie
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
 
   </div>
-
-</div>

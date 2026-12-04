@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 
-import { CommonModule } from '@angular/common';
+
 
 import { FormsModule } from '@angular/forms';
 
@@ -14,7 +14,7 @@ import { Movie } from '../../models/movie';
   selector: 'app-movies',
   standalone: true,
 
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink],
 
   templateUrl: './movies.component.html',
   styleUrl: './movies.component.css',
