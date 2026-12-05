@@ -1,3 +1,4 @@
+import { API_BASE } from '../api.config';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -24,7 +25,7 @@ export interface SingleMovieResponse {
 export class MovieService {
   private http = inject(HttpClient);
 
-  private readonly API_URL = 'http://localhost:5000/api/movies';
+  private readonly API_URL = `${API_BASE}/movies`;
 
   getMovies(
     search?: string,

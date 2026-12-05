@@ -1,3 +1,4 @@
+import { API_BASE } from '../api.config';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
@@ -8,7 +9,7 @@ import { AuthResponse, User } from '../../models/user';
   providedIn: 'root',
 })
 export class AuthService {
-  private apiUrl = 'http://localhost:5000/api/auth';
+  private apiUrl = `${API_BASE}/auth`;
 
   constructor(private http: HttpClient) {}
 

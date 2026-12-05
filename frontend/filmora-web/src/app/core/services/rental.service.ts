@@ -1,3 +1,4 @@
+import { API_BASE } from '../api.config';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -9,7 +10,7 @@ import { Rental } from '../../models/rental';
 export class RentalService {
   private http = inject(HttpClient);
 
-  private readonly API_URL = 'http://localhost:5000/api/rentals';
+  private readonly API_URL = `${API_BASE}/rentals`;
 
   createRental(movieId: string): Observable<any> {
     return this.http.post(this.API_URL, {
